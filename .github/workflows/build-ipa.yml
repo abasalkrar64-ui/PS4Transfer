@@ -1,0 +1,42 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project PS4Transfer.xcodeproj -scheme PS4Transfer \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PS4Transfer.app Payload/
+          zip -qry PS4Transfer-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS4Transfer-unsigned-ipa
+          path: PS4Transfer-unsigned.ipa
+          if-no-files-found: error
